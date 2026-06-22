@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- SEO -->
+  <title>TamaGotchi – Virtual Pixel Pet Game</title>
+  <meta name="description" content="TamaGotchi is a browser-based virtual pet game. Feed, play, and dress up your pixel monkey in iconic outfits like Batman, Flash, Joker and Shenron.">
+  <meta name="keywords" content="tamagotchi, virtual pet, pixel art, browser game, monkey, interactive game">
+  <meta name="author" content="Saranio Wijnaldum">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐒</text></svg>">
+  <meta property="og:type"        content="website">
+  <meta property="og:title"       content="TamaGotchi – Virtual Pixel Pet Game">
+  <meta property="og:description" content="Feed, play and dress your pixel monkey. A fun browser-based Tamagotchi game.">
+  <meta property="og:image"       content="base.gif">
+  <link rel="canonical" href="index.html">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebApplication","name":"TamaGotchi","description":"A browser-based virtual pixel-art pet game.","applicationCategory":"Game","operatingSystem":"Any","author":{"@type":"Person","name":"Saranio Wijnaldum"}}
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CDN + custom config -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        screens: { sm: '480px', md: '768px', lg: '1024px' },
+        extend: {
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            pixel:    ['Press Start 2P', 'cursive'],
+          },
+          keyframes: {
+            /* Dead-badge floating animation */
+            floatbadge: {
+              '0%, 100%': { transform: 'translateX(-50%) translateY(0)' },
+              '50%':      { transform: 'translateX(-50%) translateY(-6px)' },
+            },
+            /* Pulsing reset button when pet dies */
+            btnpulse: {
+              '0%, 100%': { boxShadow: 'inset 0 -4px rgba(0,0,0,0.2), 0 0 0 0 rgba(255,209,102,0.7)' },
+              '50%':      { boxShadow: 'inset 0 -4px rgba(0,0,0,0.2), 0 0 0 10px rgba(255,209,102,0)' },
+            },
+          },
+          animation: {
+            floatbadge: 'floatbadge 1.6s ease-in-out infinite',
+            btnpulse:   'btnpulse 1s ease-in-out infinite',
+          },
+        }
+      }
+    }
+  </script>
+</head>
+
+<!--
+  Body: dark scanline background via inline style (two layered backgrounds —
+  Tailwind can only do one background at a time so inline style is needed here)
+-->
+<body class="min-h-screen flex items-center justify-center p-3 sm:p-6 font-orbitron text-white"
+      style="background: radial-gradient(circle at top,#161616,#000); background-image: radial-gradient(circle at top,#161616,#000), repeating-linear-gradient(rgba(255,255,255,0.025) 0px,rgba(255,255,255,0.025) 1px,transparent 1px,transparent 3px);">
+
+  <!-- ════════════ GAME CARD ════════════ -->
+  <main aria-label="TamaGotchi game"
+        class="w-full max-w-[340px] sm:max-w-[360px]
+               bg-gradient-to-br from-white to-[#f3f3f3]
+               text-black p-5 rounded-[20px] text-center
+               shadow-[0_20px_40px_rgba(0,0,0,0.6),0_0_0_4px_#000,0_0_0_8px_#ffd166]">
+
+    <!-- HEADER -->
+    <header class="flex items-center justify-between mb-2">
+      <h1 class="font-pixel text-[14px] sm:text-[16px] tracking-[1px] m-1 text-[#1a1a1a]"
+          style="text-shadow: 2px 2px 0 #ffd166;">
+        TamaGotchi
+      </h1>
+      <button id="muteBtn"
+              class="w-[34px] h-[34px] rounded-full bg-[#1a1a1a] text-white text-[14px]
+                     border-0 cursor-pointer transition-transform duration-150 active:scale-90"
+              aria-label="Toggle background music">🔊</button>
+    </header>
+
+    <!-- PET DISPLAY -->
+    <section aria-label="Pet display" class="relative flex justify-center">
+      <div class="relative w-[200px] h-[200px] sm:w-[180px] sm:h-[180px]">
+
+        <img id="pet" src="base.gif" alt="A pixel-art monkey virtual pet"
+             width="200" height="200" fetchpriority="high"
+             class="w-full h-auto transition-[opacity,filter] duration-300 ease-in-out"
+             style="image-rendering: pixelated;">
+
+        <!-- Dead badge: uses custom animate-floatbadge from config -->
+        <div id="deadBadge"
+             class="absolute bottom-1 left-1/2 text-[28px] animate-floatbadge"
+             style="transform: translateX(-50%);"
+             hidden aria-live="polite">💀</div>
+
+        <!-- Speech bubble -->
+        <div id="status"
+             class="absolute -top-10 -right-5 sm:-top-9 sm:-right-3
+                    max-w-[150px] sm:max-w-[120px]
+                    bg-white text-black px-[14px] py-[10px]
+                    rounded-2xl text-[14px] font-bold
+                    shadow-[2px_2px_10px_rgba(0,0,0,0.3)]
+                    transition-all duration-300"
+             aria-live="polite" aria-atomic="true">
+          👋 Hi! Your monkey is happy!
+          <!-- Bubble tail: CSS triangle via inline style (pseudo-elements can't exist in HTML) -->
+          <span class="absolute top-5 w-0 h-0"
+                style="left:-10px; border:8px solid transparent; border-right-color:#fff; border-left-width:0;"></span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- STAT PILLS -->
+    <section aria-label="Pet statistics" class="grid grid-cols-2 gap-2 my-3">
+      <div class="bg-[#f1f1f1] rounded-xl py-2 px-1.5">
+        <span class="block text-[10px] uppercase tracking-[1px] text-[#777]">Age</span>
+        <span id="age" class="block text-[18px] font-bold text-[#1a1a1a]" aria-label="Pet age">0</span>
+      </div>
+      <div class="bg-[#f1f1f1] rounded-xl py-2 px-1.5">
+        <span class="block text-[10px] uppercase tracking-[1px] text-[#777]">Stage</span>
+        <span id="stage" class="block text-[18px] font-bold text-[#1a1a1a] truncate" aria-label="Pet life stage">Egg</span>
+      </div>
+    </section>
+
+    <!-- STATUS BARS -->
+    <section aria-label="Pet status bars">
+
+      <div class="mt-3 text-left" role="group" aria-label="Hunger level">
+        <div class="flex justify-between text-[12px] font-bold mb-1 text-[#444]">
+          <span>🍗 Hunger</span>
+          <span id="hungerVal" aria-live="polite">100%</span>
+        </div>
+        <div class="w-full h-[14px] bg-[#ccc] rounded-full overflow-hidden"
+             role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Hunger">
+          <div id="hunger" class="h-full w-full transition-[width] duration-[400ms] ease-out rounded-full"
+               style="background: linear-gradient(90deg,#ff9800,#ff5722);"></div>
+        </div>
+      </div>
+
+      <div class="mt-3 text-left" role="group" aria-label="Energy level">
+        <div class="flex justify-between text-[12px] font-bold mb-1 text-[#444]">
+          <span>⚡ Energy</span>
+          <span id="energyVal" aria-live="polite">100%</span>
+        </div>
+        <div class="w-full h-[14px] bg-[#ccc] rounded-full overflow-hidden"
+             role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Energy">
+          <div id="energy" class="h-full w-full transition-[width] duration-[400ms] ease-out rounded-full"
+               style="background: linear-gradient(90deg,#00e676,#00c853);"></div>
+        </div>
+      </div>
+
+      <div class="mt-3 text-left" role="group" aria-label="Fun level">
+        <div class="flex justify-between text-[12px] font-bold mb-1 text-[#444]">
+          <span>🎉 Fun</span>
+          <span id="funVal" aria-live="polite">100%</span>
+        </div>
+        <div class="w-full h-[14px] bg-[#ccc] rounded-full overflow-hidden"
+             role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Fun">
+          <div id="fun" class="h-full w-full transition-[width] duration-[400ms] ease-out rounded-full"
+               style="background: linear-gradient(90deg,#ff4081,#f50057);"></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ACTION BUTTONS -->
+    <nav aria-label="Pet actions">
+      <div id="buttons" class="flex justify-around flex-wrap mt-5 gap-y-2">
+
+        <!-- Radial gradients need inline style — Tailwind only supports linear-gradient -->
+        <button onclick="feed()"
+                class="btn-feed w-[60px] h-[60px] sm:w-[50px] sm:h-[50px]
+                       rounded-full border-0 text-[26px] sm:text-[22px]
+                       cursor-pointer transition-[transform,opacity] duration-150 active:scale-90
+                       shadow-[inset_0_-4px_rgba(0,0,0,0.2),0_6px_12px_rgba(0,0,0,0.3)]"
+                style="background: radial-gradient(circle,#ffeb3b,#ff9800);"
+                aria-label="Feed your pet" title="Feed">🍕</button>
+
+        <button onclick="sleep()"
+                class="btn-sleep w-[60px] h-[60px] sm:w-[50px] sm:h-[50px]
+                       rounded-full border-0 text-[26px] sm:text-[22px] text-white
+                       cursor-pointer transition-[transform,opacity] duration-150 active:scale-90
+                       shadow-[inset_0_-4px_rgba(0,0,0,0.2),0_6px_12px_rgba(0,0,0,0.3)]"
+                style="background: radial-gradient(circle,#03a9f4,#1565c0);"
+                aria-label="Let your pet sleep" title="Sleep">😪</button>
+
+        <button onclick="play()"
+                class="btn-play w-[60px] h-[60px] sm:w-[50px] sm:h-[50px]
+                       rounded-full border-0 text-[26px] sm:text-[22px] text-white
+                       cursor-pointer transition-[transform,opacity] duration-150 active:scale-90
+                       shadow-[inset_0_-4px_rgba(0,0,0,0.2),0_6px_12px_rgba(0,0,0,0.3)]"
+                style="background: radial-gradient(circle,#e91e63,#ad1457);"
+                aria-label="Play a minigame" title="Play">🎮</button>
+
+        <button onclick="resetGame()"
+                class="btn-reset w-[60px] h-[60px] sm:w-[50px] sm:h-[50px]
+                       rounded-full border-0 text-[26px] sm:text-[22px] text-white
+                       cursor-pointer transition-[transform,opacity] duration-150 active:scale-90
+                       shadow-[inset_0_-4px_rgba(0,0,0,0.2),0_6px_12px_rgba(0,0,0,0.3)]"
+                style="background: radial-gradient(circle,#9e9e9e,#616161);"
+                aria-label="Restart the game" title="Restart">💥</button>
+
+        <button id="openClosetBtn"
+                class="btn-closet w-[60px] h-[60px] sm:w-[50px] sm:h-[50px]
+                       rounded-full border-0 text-[26px] sm:text-[22px] text-white
+                       cursor-pointer transition-[transform,opacity] duration-150 active:scale-90
+                       shadow-[inset_0_-4px_rgba(0,0,0,0.2),0_6px_12px_rgba(0,0,0,0.3)]"
+                style="background: radial-gradient(circle,#ff8a65,#d84315);"
+                aria-label="Open the outfit closet" title="Closet">👕</button>
+
+      </div>
+    </nav>
+
+    <!-- AIM TRAINER -->
+    <section id="aimTrainer"
+             class="relative w-full h-[200px] my-[15px] bg-[#222] rounded-[15px] overflow-hidden"
+             style="display:none;" aria-label="Aim trainer minigame">
+      <div id="target"
+           class="absolute w-[40px] h-[40px] rounded-full cursor-pointer transition-all duration-200"
+           style="background: radial-gradient(circle,red,darkred);"
+           aria-label="Click the target"></div>
+      <div id="scoreDisplay"
+           class="mt-[10px] font-bold text-center text-white"
+           aria-live="polite">Score: 0 / 10</div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+      <p class="mt-[14px] text-[10px] text-[#999]">
+        Made by Saranio Wijnaldum · Class 1B · mister.swab@gmail.com
+      </p>
+    </footer>
+
+  </main>
+
+  <!-- ════════════ CLOSET OVERLAY ════════════ -->
+  <aside id="closetOverlay"
+         class="fixed inset-0 hidden items-center justify-center z-[1000] p-5 text-white"
+         style="background: rgba(0,0,0,0.85);"
+         role="dialog" aria-modal="true" aria-label="Outfit selection">
+    <div class="text-center max-w-[360px] w-full">
+
+      <h2 class="font-pixel text-[13px] mb-[18px]"
+          style="text-shadow: 2px 2px 0 #ffd166;">Select Your Outfit</h2>
+
+      <div class="flex flex-wrap justify-center gap-3 mb-[18px]">
+        <img src="batmanfit.gif"  data-outfit="outfit1" onclick="changeOutfit('outfit1')" alt="Batman outfit for your pet"
+             class="closet-img w-[80px] h-[80px] sm:w-[68px] sm:h-[68px] rounded-full border-2 border-white
+                    cursor-pointer transition-all duration-200 hover:scale-[1.15] hover:border-[#ffd166]"
+             style="image-rendering:pixelated;" tabindex="0" loading="lazy" width="80" height="80">
+        <img src="flashfit.gif"   data-outfit="outfit2" onclick="changeOutfit('outfit2')" alt="Flash outfit for your pet"
+             class="closet-img w-[80px] h-[80px] sm:w-[68px] sm:h-[68px] rounded-full border-2 border-white
+                    cursor-pointer transition-all duration-200 hover:scale-[1.15] hover:border-[#ffd166]"
+             style="image-rendering:pixelated;" tabindex="0" loading="lazy" width="80" height="80">
+        <img src="monkey.gif"     data-outfit="outfit3" onclick="changeOutfit('outfit3')" alt="Monkey outfit for your pet"
+             class="closet-img w-[80px] h-[80px] sm:w-[68px] sm:h-[68px] rounded-full border-2 border-white
+                    cursor-pointer transition-all duration-200 hover:scale-[1.15] hover:border-[#ffd166]"
+             style="image-rendering:pixelated;" tabindex="0" loading="lazy" width="80" height="80">
+        <img src="jokerfit.gif"   data-outfit="outfit4" onclick="changeOutfit('outfit4')" alt="Joker outfit for your pet"
+             class="closet-img w-[80px] h-[80px] sm:w-[68px] sm:h-[68px] rounded-full border-2 border-white
+                    cursor-pointer transition-all duration-200 hover:scale-[1.15] hover:border-[#ffd166]"
+             style="image-rendering:pixelated;" tabindex="0" loading="lazy" width="80" height="80">
+        <img src="base.gif"       data-outfit="outfit5" onclick="changeOutfit('outfit5')" alt="Default outfit for your pet"
+             class="closet-img w-[80px] h-[80px] sm:w-[68px] sm:h-[68px] rounded-full border-2 border-white
+                    cursor-pointer transition-all duration-200 hover:scale-[1.15] hover:border-[#ffd166]"
+             style="image-rendering:pixelated;" tabindex="0" loading="lazy" width="80" height="80">
+        <img src="shenronfit.gif" data-outfit="outfit6" onclick="changeOutfit('outfit6')" alt="Shenron outfit for your pet"
+             class="closet-img w-[80px] h-[80px] sm:w-[68px] sm:h-[68px] rounded-full border-2 border-white
+                    cursor-pointer transition-all duration-200 hover:scale-[1.15] hover:border-[#ffd166]"
+             style="image-rendering:pixelated;" tabindex="0" loading="lazy" width="80" height="80">
+      </div>
+
+      <button onclick="closeCloset()"
+              class="border-0 bg-[#ffd166] text-[#1a1a1a] font-bold
+                     py-[10px] px-[24px] rounded-[30px] cursor-pointer
+                     hover:brightness-95 transition-all">
+        Close
+      </button>
+    </div>
+  </aside>
+
+  <audio id="bgMusic" loop preload="none" aria-hidden="true">
+    <source src="bpmusic.mp3" type="audio/mpeg">
+  </audio>
+
+  <script src="script.js"></script>
+</body>
+</html>
